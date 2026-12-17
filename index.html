@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amigo Invisible</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, Arial, sans-serif; background: #f6f1ec; margin: 0; color: #2b2b2b; }
+  main { max-width: 640px; margin: 32px auto; background: #fff; border-radius: 14px; padding: 28px; box-shadow: 0 4px 20px rgba(0,0,0,.06); }
+  h1 { margin: 0 0 4px; color: #c0392b; }
+  .sub { margin: 0 0 20px; color: #777; }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+  input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; }
+  .fila3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+  main { max-width: 760px; }
+  .persona { display: grid; grid-template-columns: 34px 1fr 1.4fr 1.1fr 34px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .cabecera { font-size: 12px; color: #999; margin-bottom: 4px; }
+  .wa { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border: 1px solid #eee; border-radius: 10px; margin-bottom: 8px; }
+  .wa a { background: #25d366; color: #fff; text-decoration: none; padding: 9px 14px; border-radius: 8px; font-weight: 600; white-space: nowrap; }
+  .wa.enviado { opacity: .55; }
+  .wa.enviado a { background: #999; }
+  .num { color: #999; font-weight: 600; text-align: center; }
+  .quitar { background: none; border: none; font-size: 20px; color: #bbb; cursor: pointer; }
+  .quitar:hover { color: #c0392b; }
+  button.sec { background: #f1f1f1; border: none; padding: 9px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  .acciones { display: flex; gap: 10px; align-items: center; margin-top: 24px; flex-wrap: wrap; }
+  button.prim { background: #c0392b; color: #fff; border: none; padding: 12px 20px; border-radius: 8px; font-size: 16px; cursor: pointer; }
+  button.prim:disabled { opacity: .5; cursor: wait; }
+  .check { display: flex; gap: 6px; align-items: center; font-size: 14px; color: #555; }
+  .estado { font-size: 13px; padding: 8px 12px; border-radius: 8px; margin-bottom: 16px; }
+  .ok { background: #e8f6ec; color: #1e7a3c; }
+  .warn { background: #fff4e0; color: #8a5a00; }
+  .err { background: #fde8e6; color: #a1281c; }
+  #resultado { margin-top: 20px; }
+  #resultado ul { padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎁 Amigo Invisible</h1>
+  <p class="sub">Cargá a los participantes, tocá “Sortear” y a cada uno le llega un mail con su amigo invisible.</p>
+  <div id="estado" class="estado"></div>
+
+  <div class="fila3">
+    <div><label>Nombre del evento</label><input id="evento" placeholder="Navidad 2026"></div>
+    <div><label>Presupuesto</label><input id="presupuesto" placeholder="$20.000"></div>
+    <div><label>Fecha (opcional)</label><input id="fecha" placeholder="24/12"></div>
+  </div>
+
+  <label>Participantes</label>
+  <div class="persona cabecera"><span></span><span>Nombre</span><span>Mail</span><span>WhatsApp (con código de país)</span><span></span></div>
+  <div id="personas"></div>
+  <p style="font-size:13px;color:#888;margin:6px 0 10px">Completá el mail, el WhatsApp o los dos. WhatsApp: ej. <b>5491122334455</b> (54 + 9 + código de área sin 0 + número sin 15).</p>
+  <button class="sec" onclick="agregar()">+ Agregar persona</button>
+
+  <div class="acciones">
+    <button class="prim" id="btn" onclick="sortear()">Sortear y enviar mails</button>
+    <label class="check" style="margin:0;font-weight:400"><input type="checkbox" id="prueba" style="width:auto"> Modo prueba (no envía, guarda los mails en /prueba)</label>
+  </div>
+
+  <div id="resultado"></div>
+</main>
+
+<script>
+const lista = document.getElementById('personas');
+
+function agregar(nombre = '', email = '', telefono = '') {
+  const div = document.createElement('div');
+  div.className = 'persona';
+  div.innerHTML = `<span class="num"></span>
+    <input class="nombre" placeholder="Nombre">
+    <input class="email" type="email" placeholder="mail@ejemplo.com">
+    <input class="telefono" type="tel" placeholder="5491122334455">
+    <button class="quitar" title="Quitar">×</button>`;
+  div.querySelector('.nombre').value = nombre;
+  div.querySelector('.email').value = email;
+  div.querySelector('.telefono').value = telefono;
+  div.querySelector('.quitar').onclick = () => { div.remove(); numerar(); guardar(); };
+  div.querySelectorAll('input').forEach(i => i.oninput = guardar);
+  lista.appendChild(div);
+  numerar();
+}
+
+function numerar() {
+  [...lista.children].forEach((d, i) => d.querySelector('.num').textContent = '#' + (i + 1));
+}
+
+function leer() {
+  return {
+    evento: evento.value, presupuesto: presupuesto.value, fecha: fecha.value,
+    prueba: prueba.checked,
+    personas: [...lista.children]
+      .map(d => ({ nombre: d.querySelector('.nombre').value.trim(), email: d.querySelector('.email').value.trim(),
+                   telefono: d.querySelector('.telefono').value.trim() }))
+      .filter(p => p.nombre || p.email || p.telefono),
+  };
+}
+
+// Se guarda en el navegador para no perder la lista si cerrás la página.
+function guardar() { localStorage.setItem('amigo-invisible', JSON.stringify(leer())); }
+
+function cargar() {
+  const d = JSON.parse(localStorage.getItem('amigo-invisible') || 'null');
+  if (d) {
+    evento.value = d.evento || ''; presupuesto.value = d.presupuesto || ''; fecha.value = d.fecha || '';
+    prueba.checked = !!d.prueba;
+    (d.personas || []).forEach(p => agregar(p.nombre, p.email, p.telefono));
+  }
+  while (lista.children.length < 3) agregar();
+  const ultimo = JSON.parse(localStorage.getItem('amigo-invisible-ultimo') || 'null');
+  if (ultimo) mostrarResultado(ultimo);
+}
+
+async function sortear() {
+  const datos = leer();
+  const res = document.getElementById('resultado');
+  const nMails = datos.personas.filter(p => p.email).length;
+  if (localStorage.getItem('amigo-invisible-ultimo') &&
+      !confirm('Ya hay un sorteo hecho. Si sorteás de nuevo, los links de WhatsApp anteriores quedan viejos. ¿Sortear de nuevo?')) return;
+  if (!datos.prueba && nMails && !confirm(`Se van a enviar ${nMails} mails. ¿Seguimos?`)) return;
+  btn.disabled = true; btn.textContent = 'Enviando...';
+  res.innerHTML = '';
+  try {
+    const r = await fetch('/api/sortear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) });
+    const j = await r.json();
+    if (!r.ok) { res.innerHTML = `<div class="estado err">${esc(j.error)}</div>`; return; }
+    j.enviados = [];
+    localStorage.setItem('amigo-invisible-ultimo', JSON.stringify(j));
+    mostrarResultado(j);
+  } catch (e) {
+    res.innerHTML = `<div class="estado err">No se pudo conectar con la app: ${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Sortear y enviar mails';
+  }
+}
+
+function mostrarResultado(j) {
+  const res = document.getElementById('resultado');
+  const fallidos = j.resultados.filter(x => !x.ok);
+  let html = '';
+  if (j.resultados.length) {
+    html += `<div class="estado ${fallidos.length ? 'warn' : 'ok'}">
+      ${j.prueba ? '🧪 Prueba: los mails quedaron en la carpeta <b>prueba/</b> (no se envió ninguno).'
+                 : `✅ Mails: se enviaron ${j.resultados.length - fallidos.length} de ${j.resultados.length}.`}</div>
+      <ul>${j.resultados.map(x => `<li>${esc(x.nombre)}: ${x.ok ? 'mail enviado ✔' : '❌ ' + esc(x.error)}</li>`).join('')}</ul>`;
+  }
+  if (j.whatsapp.length) {
+    html += `<h3 style="margin:20px 0 6px">📱 Enviar por WhatsApp</h3>
+      <p style="font-size:14px;color:#666;margin:0 0 10px">Tocá cada botón: se abre WhatsApp con el mensaje listo, vos solo tocás enviar.
+      El mensaje lleva un link que muestra el resultado; vos no lo ves.</p>
+      ${j.revelar_local ? `<div class="estado warn">⚠️ El link apunta a <b>localhost</b>: solo funciona en esta compu (sirve para probar). Para que funcione en los celulares hay que publicar la página (REVELAR_URL en el .env).</div>` : ''}
+      ${j.whatsapp.map((w, i) => `<div class="wa ${j.enviados.includes(i) ? 'enviado' : ''}" id="wa${i}">
+          <span>${esc(w.nombre)}</span>
+          <a href="${esc(w.link)}" target="_blank" onclick="marcar(${i})">${j.enviados.includes(i) ? 'Enviado ✔ (reenviar)' : 'Enviar por WhatsApp'}</a>
+        </div>`).join('')}`;
+  }
+  html += `<p style="font-size:13px;color:#888">El resultado no se muestra para mantener el secreto. Queda un respaldo en <code>${esc(j.respaldo)}</code>.</p>`;
+  res.innerHTML = html;
+}
+
+function marcar(i) {
+  const j = JSON.parse(localStorage.getItem('amigo-invisible-ultimo'));
+  if (!j.enviados.includes(i)) j.enviados.push(i);
+  localStorage.setItem('amigo-invisible-ultimo', JSON.stringify(j));
+  setTimeout(() => mostrarResultado(j), 300);
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+[evento, presupuesto, fecha].forEach(i => i.oninput = guardar);
+prueba.onchange = guardar;
+cargar();
+
+fetch('/api/estado').then(r => r.json()).then(j => {
+  const e = document.getElementById('estado');
+  if (j.remitente) { e.className = 'estado ok'; e.textContent = `📧 Los mails se envían desde ${j.remitente}`; }
+  else { e.className = 'estado warn'; e.textContent = '⚠️ Gmail no está configurado (falta el archivo .env). Podés usar el modo prueba.'; }
+});
+</script>
+</body>
+</html>
