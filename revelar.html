@@ -35,7 +35,7 @@
     <div class="regalo">🎉</div>
     <p>Le tenés que regalar a:</p>
     <div class="nombre" id="recibe"></div>
-    <div class="dato">💰 Presupuesto: <b id="presupuesto"></b></div>
+    <div class="dato" id="presupuestoBox">💰 Presupuesto: <b id="presupuesto"></b></div>
     <div class="dato" id="fechaBox">📅 Fecha: <b id="fecha"></b></div>
     <p class="chico">Tu número de participante: #<span id="num"></span></p>
     <p class="chico">¡Es secreto, no se lo cuentes a nadie! 🤫</p>
@@ -63,7 +63,8 @@ try {
 }
 function mostrar() {
   document.getElementById('recibe').textContent = datos.r;
-  document.getElementById('presupuesto').textContent = datos.p;
+  if (datos.p) document.getElementById('presupuesto').textContent = datos.p;
+  else document.getElementById('presupuestoBox').classList.add('oculto');
   document.getElementById('num').textContent = datos.n;
   if (datos.f) document.getElementById('fecha').textContent = datos.f;
   else document.getElementById('fechaBox').classList.add('oculto');

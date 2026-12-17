@@ -74,8 +74,6 @@ def validar(datos):
         nombres.add(nombre.lower())
         if email:
             mails.add(email)
-    if not str(datos.get("presupuesto") or "").strip():
-        return "Falta el presupuesto."
     return None
 
 
@@ -110,17 +108,20 @@ def armar_mail(remitente, evento, presupuesto, fecha, da, recibe):
     msg["From"] = f"Amigo Invisible <{remitente}>"
     msg["To"] = da["email"]
 
+    linea_presupuesto = f"\nPresupuesto: {presupuesto}" if presupuesto else ""
     linea_fecha = f"\nFecha del intercambio: {fecha}" if fecha else ""
     texto = (
         f"¡Hola {da['nombre']}!\n\n"
         f"Se hizo el sorteo de \"{evento}\".\n\n"
         f"Tu número de participante es el #{da['numero']}.\n"
-        f"Te toca regalarle a: {recibe['nombre']} (participante #{recibe['numero']})\n"
-        f"Presupuesto: {presupuesto}{linea_fecha}\n\n"
+        f"Te toca regalarle a: {recibe['nombre']} (participante #{recibe['numero']})"
+        f"{linea_presupuesto}{linea_fecha}\n\n"
         "¡Es secreto, no se lo cuentes a nadie! 🤫\n"
     )
     msg.set_content(texto)
 
+    presupuesto_html = (f"<p style='margin:4px 0'>💰 Presupuesto: <b>{esc(presupuesto)}</b></p>"
+                        if presupuesto else "")
     fecha_html = f"<p style='margin:4px 0'>📅 Fecha: <b>{esc(fecha)}</b></p>" if fecha else ""
     msg.add_alternative(f"""\
 <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;border:1px solid #eee;border-radius:12px;overflow:hidden">
@@ -133,7 +134,7 @@ def armar_mail(remitente, evento, presupuesto, fecha, da, recibe):
     <p>Te toca regalarle a:</p>
     <p style="font-size:26px;text-align:center;margin:16px 0"><b>{esc(recibe['nombre'])}</b>
        <span style="font-size:14px;color:#888">(#{recibe['numero']})</span></p>
-    <p style="margin:4px 0">💰 Presupuesto: <b>{esc(presupuesto)}</b></p>
+    {presupuesto_html}
     {fecha_html}
     <p style="margin-top:20px;color:#888">¡Es secreto, no se lo cuentes a nadie! 🤫</p>
   </div>
@@ -188,7 +189,7 @@ def procesar_sorteo(datos):
         return 400, {"error": "Falta configurar GMAIL_USER y GMAIL_APP_PASSWORD en el archivo .env"}
 
     evento = (datos.get("evento") or "").strip() or "Amigo Invisible"
-    presupuesto = str(datos["presupuesto"]).strip()
+    presupuesto = str(datos.get("presupuesto") or "").strip()
     fecha = (datos.get("fecha") or "").strip()
     remitente = env.get("GMAIL_USER", "prueba@localhost")
     url_revelar = env.get("REVELAR_URL") or f"http://localhost:{PORT}/revelar.html"
